@@ -1,10 +1,5 @@
 <p align="center">
-  <img src="docs/assets/banner.svg" width="100%" alt="SmartFactory TwinOps AI: factory telemetry to maintenance decisions, with a human in the loop. Microsoft × AIAT Hackathon 2026, 4th place." />
-</p>
-
-<p align="center">
   <img alt="Microsoft × AIAT Hackathon 2026" src="https://img.shields.io/badge/Microsoft%20%C3%97%20AIAT%20Hackathon%202026-4th%20place%20%C2%B7%20Honorable%20Mention-22d3ee?style=flat-square&labelColor=0b1224" />
-  <img alt="Team G11" src="https://img.shields.io/badge/team-G11-a78bfa?style=flat-square&labelColor=0b1224" />
   <a href="https://smart-factory-alpha.vercel.app"><img alt="Live demo" src="https://img.shields.io/badge/live%20demo-Vercel-22d3ee?style=flat-square&labelColor=0b1224" /></a>
 </p>
 
@@ -14,9 +9,9 @@
 
 TwinOps is an AI copilot for a factory line. It watches machine telemetry, flags abnormal behaviour early, finds the matching maintenance procedure (SOP), and drafts a work order that a person approves before anything is sent.
 
-Built by Team G11 (four students) for the Microsoft × AIAT Hackathon 2026, where it placed 4th and received an Honorable Mention.
+Built by a team of four students for the Microsoft × AIAT Hackathon 2026, where it placed 4th and received an Honorable Mention.
 
-**This repository is the front-end demo** shown on [smart-factory-alpha.vercel.app](https://smart-factory-alpha.vercel.app). It runs entirely in the browser on simulated telemetry. The Azure back end and the multi-agent layer in the architecture below are the team's design from the pitch; they are not in this repository.
+**The `main` branch is the front-end demo** shown on [smart-factory-alpha.vercel.app](https://smart-factory-alpha.vercel.app). It runs entirely in the browser on simulated telemetry. The team's Azure back end is on the [`Backend/AzureFullServices_2`](https://github.com/nathirad/smart-factory-TwinOpsAI-Demo/tree/Backend/AzureFullServices_2) branch (see [Back end](#back-end-on-another-branch) below).
 
 ## The problem: data rich, insight poor
 
@@ -30,49 +25,13 @@ TwinOps is designed for three roles:
 | Maintenance engineer | Too many alarms, unclear root cause | Root-cause analysis, work-order drafts, predictive maintenance |
 | Production supervisor | One failure stops the whole line | Digital-twin impact view, bottleneck warning |
 
-## Target architecture (Azure)
+## Architecture (Azure)
 
-```mermaid
-flowchart LR
-    classDef edge fill:#040814,stroke:#94a3b8,color:#e2e8f0
-    classDef az fill:#0b1224,stroke:#22d3ee,color:#e2e8f0
-    classDef ai fill:#0b1224,stroke:#a78bfa,color:#e2e8f0
-    classDef human fill:#0b1224,stroke:#a78bfa,color:#e2e8f0,stroke-dasharray:5 3
+<p align="center">
+  <img src="docs/assets/architecture.jpg" width="100%" alt="TwinOpsAI end-to-end Azure architecture: factory sensors and a telemetry simulator send data to Azure IoT Hub; Microsoft Fabric Real-Time Intelligence and Azure Digital Twins feed the TwinOps backend API on Azure Container Apps with Cosmos DB and Blob Storage; a multi-agent orchestrator in Azure AI Foundry with Azure OpenAI and Azure AI Search runs six agents (Sensor, Digital Twin, Maintenance, Energy, Safety, Business Impact); approved work orders go through Logic Apps to Teams, email or a CMMS; a React dashboard on Static Web Apps serves plant operators, maintenance supervisors and business managers." />
+</p>
 
-    subgraph Edge["1 · Factory / edge"]
-        S[Machine sensors and PLCs<br/>telemetry simulator]:::edge
-    end
-    subgraph Data["2 · Ingestion, backend, operational data"]
-        H[Azure IoT Hub]:::az --> FB[Microsoft Fabric<br/>Real-Time Intelligence]:::az
-        FB --> DT[Azure Digital Twins]:::az
-        FB --> API[TwinOps backend API<br/>FastAPI on Container Apps]:::az
-        DT --> API
-        API --> DB[(Cosmos DB<br/>work orders, decisions)]:::az
-        BL[(Blob Storage<br/>SOPs, reports)]:::az
-    end
-    subgraph AI["3 · Azure AI / agentic layer"]
-        SR[Azure AI Search<br/>RAG over SOPs]:::ai
-        subgraph ORCH["Multi-agent orchestrator · Azure AI Foundry + Azure OpenAI"]
-            A1[Sensor]:::ai
-            A2[Digital Twin]:::ai
-            A3[Maintenance]:::ai
-            A4[Energy]:::ai
-            A5[Safety]:::ai
-            A6[Business Impact]:::ai
-        end
-    end
-    subgraph Users["4 · Apps and users"]
-        UI[React dashboard<br/>Static Web Apps]:::az
-        AP{Engineer approves}:::human
-        LA[Logic Apps → Teams,<br/>email, CMMS]:::az
-    end
-    S --> H
-    BL -. indexed .-> SR
-    API <-->|OpenAPI tools| ORCH
-    SR --> ORCH
-    ORCH --> AP --> LA
-    API --> UI
-```
+<p align="center"><sub>Architecture slide from the team's pitch deck.</sub></p>
 
 The end-to-end flow in the design:
 
@@ -156,7 +115,7 @@ The risk rules:
 | Layer | This demo | Target design |
 |---|---|---|
 | Front end | React 19, TypeScript, Vite, Tailwind CSS, Recharts, Lucide | React on Azure Static Web Apps |
-| Back end | None | FastAPI on Azure Container Apps |
+| Back end | None on `main` (FastAPI on the backend branch) | FastAPI on Azure Container Apps |
 | Data | Simulated in the browser | IoT Hub, Fabric RTI, Digital Twins, Cosmos DB, Blob Storage |
 | AI | Rules and templates | Azure AI Foundry, Azure OpenAI, Azure AI Search |
 | Integration | None | Logic Apps, Teams, email, CMMS |
@@ -182,17 +141,29 @@ src/
 └── types.ts
 ```
 
+## Back end (on another branch)
+
+The Azure back end and agent tools are on the [`Backend/AzureFullServices_2`](https://github.com/nathirad/smart-factory-TwinOpsAI-Demo/tree/Backend/AzureFullServices_2) branch:
+
+| Folder | What it holds |
+|---|---|
+| `backend/` | FastAPI API with services for IoT Hub, Fabric KQL, Azure Digital Twins, Cosmos DB, Key Vault, Azure ML and Defender for IoT, plus tests |
+| `backend/foundry/` | OpenAPI definition of the tools the Foundry agents call (Fabric telemetry and anomalies, twin dependencies, analyze, reports, work orders) |
+| `backend/foundry_docs/`, `backend/mock-data/` | Grounding documents for the agents: the Motor-A scenario, ROI assumptions, the work-order policy and SOP-MA-101 to 103 |
+| `azureml/anomaly/` | Azure ML managed online endpoint for anomaly scoring (an MVP threshold model) |
+| `models/adt/` | Azure Digital Twins models for factory, production line and machine |
+| `packages/device-simulator/` | Telemetry device simulator |
+
+To run the API from that branch:
+
+```bash
+git switch Backend/AzureFullServices_2
+cd backend && pip install -r requirements.txt
+uvicorn main:app --reload --port 8000   # docs at http://localhost:8000/docs
+```
+
 ## Roadmap (from the pitch)
 
 1. **Production pipeline:** move from public test data to an Azure ML endpoint and stream live telemetry through IoT Hub.
 2. **Per-factory calibration:** ground the agents in each customer's SOPs and machines, and reduce false positives.
 3. **Closed-loop dispatch:** let low-risk actions run automatically when confidence is high, and keep human approval for critical cases.
-
-## Team G11
-
-| Name | Role |
-|---|---|
-| Payuth Charoensri | AI Developer, deployment |
-| Natchapon Thiradechanun | AI Developer, back end |
-| Jirapa Ramjan | AI Developer, back end |
-| Nawattakorn Namburin | AI Developer, front end |
