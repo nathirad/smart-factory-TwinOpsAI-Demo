@@ -1,5 +1,5 @@
 import { DigitalTwinImpactPanel } from "./components/DigitalTwinImpactPanel";
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type {
   AnalyzeApiResponse,
   AnalyzeRetrievedSop,
@@ -52,6 +52,7 @@ import {
   Wrench,
   Zap,
   type LucideIcon,
+  FlaskConical,
 } from "lucide-react";
 import {
   Area,
@@ -207,34 +208,45 @@ const energyData = [
   { time: "22:00", value: 390 },
 ];
 
+// Demo series are labelled with the last 7 days so they never show stale dates.
+function lastDays(n: number): string[] {
+  const today = new Date();
+  return Array.from({ length: n }, (_, i) => {
+    const d = new Date(today);
+    d.setDate(today.getDate() - (n - 1 - i));
+    return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  });
+}
+const DEMO_DAYS = lastDays(7);
+
 const oeeData = [
-  { day: "May 11", value: 79 },
-  { day: "May 12", value: 82 },
-  { day: "May 13", value: 85 },
-  { day: "May 14", value: 86 },
-  { day: "May 15", value: 88 },
-  { day: "May 16", value: 87 },
-  { day: "May 17", value: 87 },
+  { day: DEMO_DAYS[0], value: 79 },
+  { day: DEMO_DAYS[1], value: 82 },
+  { day: DEMO_DAYS[2], value: 85 },
+  { day: DEMO_DAYS[3], value: 86 },
+  { day: DEMO_DAYS[4], value: 88 },
+  { day: DEMO_DAYS[5], value: 87 },
+  { day: DEMO_DAYS[6], value: 87 },
 ];
 
 const vibrationEvidence = [
-  { day: "May 11", current: 1.1, baseline: 1.0 },
-  { day: "May 12", current: 1.3, baseline: 1.1 },
-  { day: "May 13", current: 1.2, baseline: 1.2 },
-  { day: "May 14", current: 1.7, baseline: 1.3 },
-  { day: "May 15", current: 2.2, baseline: 1.5 },
-  { day: "May 16", current: 2.6, baseline: 1.7 },
-  { day: "May 17", current: 3.6, baseline: 2.0 },
+  { day: DEMO_DAYS[0], current: 1.1, baseline: 1.0 },
+  { day: DEMO_DAYS[1], current: 1.3, baseline: 1.1 },
+  { day: DEMO_DAYS[2], current: 1.2, baseline: 1.2 },
+  { day: DEMO_DAYS[3], current: 1.7, baseline: 1.3 },
+  { day: DEMO_DAYS[4], current: 2.2, baseline: 1.5 },
+  { day: DEMO_DAYS[5], current: 2.6, baseline: 1.7 },
+  { day: DEMO_DAYS[6], current: 3.6, baseline: 2.0 },
 ];
 
 const temperatureEvidence = [
-  { day: "May 11", current: 49, baseline: 48 },
-  { day: "May 12", current: 52, baseline: 49 },
-  { day: "May 13", current: 51, baseline: 50 },
-  { day: "May 14", current: 56, baseline: 51 },
-  { day: "May 15", current: 58, baseline: 52 },
-  { day: "May 16", current: 62, baseline: 54 },
-  { day: "May 17", current: 76, baseline: 55 },
+  { day: DEMO_DAYS[0], current: 49, baseline: 48 },
+  { day: DEMO_DAYS[1], current: 52, baseline: 49 },
+  { day: DEMO_DAYS[2], current: 51, baseline: 50 },
+  { day: DEMO_DAYS[3], current: 56, baseline: 51 },
+  { day: DEMO_DAYS[4], current: 58, baseline: 52 },
+  { day: DEMO_DAYS[5], current: 62, baseline: 54 },
+  { day: DEMO_DAYS[6], current: 76, baseline: 55 },
 ];
 
 const recommendationActions: RecommendationAction[] = [
@@ -259,10 +271,10 @@ const recommendationActions: RecommendationAction[] = [
 ];
 
 const azureServices: AzureService[] = [
-  { id: "iot", name: "IoT Hub", status: "Connected", detail: "Telemetry ingress from PLC, OPC UA, and MQTT" },
-  { id: "adt", name: "Azure Digital Twins", status: "Connected", detail: "Asset graph and dependency context" },
-  { id: "fabric", name: "Microsoft Fabric", status: "Connected", detail: "Operational history and reporting lake" },
-  { id: "foundry", name: "Foundry Agent Service", status: "Connected", detail: "Multi-agent orchestration and actions" },
+  { id: "iot", name: "IoT Hub", status: "Simulated", detail: "Telemetry ingress from PLC, OPC UA, and MQTT" },
+  { id: "adt", name: "Azure Digital Twins", status: "Simulated", detail: "Asset graph and dependency context" },
+  { id: "fabric", name: "Microsoft Fabric", status: "Simulated", detail: "Operational history and reporting lake" },
+  { id: "foundry", name: "Foundry Agent Service", status: "Simulated", detail: "Multi-agent orchestration and actions" },
 ];
 
 const reportMetrics: ReportMetric[] = [
@@ -303,7 +315,7 @@ function mapApiAzureServices(services: DashboardApiResponse["azure_services"]): 
   return services.map((service) => ({
     id: service.id,
     name: service.name,
-    status: service.status === "Connected" ? "Connected" : service.status === "Warning" ? "Warning" : "Connected",
+    status: service.status === "Connected" ? "Connected" : service.status === "Warning" ? "Warning" : service.status === "Offline" ? "Offline" : "Simulated",
     detail: service.detail,
   }));
 }
@@ -372,7 +384,7 @@ export default function App() {
     detectAnomaly,
     anomalyResults,
     latestAnomaly,
-  } = useTwinOpsBackend(3000);
+  } = useTwinOpsBackend(5000);
 
   const [activePage, setActivePage] = useState<PageId>("dashboard");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -555,7 +567,7 @@ export default function App() {
           onToggle={() => setSidebarCollapsed((collapsed) => !collapsed)}
         />
         <MobileSidebar activePage={activePage} open={mobileSidebarOpen} onClose={() => setMobileSidebarOpen(false)} onNavigate={navigateToPage} />
-        <main className="flex-1 overflow-hidden pb-14">
+        <main className="flex-1 overflow-hidden pb-20">
           <div className="mx-auto w-full max-w-[1580px] px-4 py-5 sm:px-6 lg:px-7">
             {pollError ? (
               <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
@@ -846,7 +858,7 @@ function DashboardPage({
     <div>
       <div className="grid items-start gap-4 xl:grid-cols-[1fr_368px]">
         <div className="space-y-4">
-          <section className="grid self-start gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <section className="grid self-start grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
             <KpiCard title="Overall Health Score" value={healthValue} suffix="/100" detail={kpiMap.get("line-health")?.status ?? (anomalyActive ? "Needs action" : "Excellent")} tone={anomalyActive ? "red" : "green"} icon={Activity} />
             <KpiCard title="Energy Usage" value={energyValue} suffix="kW" detail={kpiMap.get("energy")?.trend ?? "Backend summary"} tone="blue" icon={Zap} />
             <KpiCard title="OEE" value={oeeValue} suffix="%" detail={kpiMap.get("oee")?.trend ?? "Backend summary"} tone="purple" icon={BarChart3} />
@@ -929,8 +941,8 @@ function DashboardPage({
             ))}
           </section>
 
-          <section className="grid gap-4 xl:grid-cols-[1.1fr_1fr_1.1fr]">
-            <ChartPanel title="Energy Usage Over Time (kWh)" subtitle="24 Hours">
+          <section className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-[1.1fr_1fr_1.1fr]">
+            <ChartPanel title="Energy Usage (kWh)" subtitle="24 Hours">
               <ResponsiveContainer width="100%" height={230}>
                 <AreaChart data={dashboardEnergyData} margin={{ left: -20, right: 8, top: 8, bottom: 0 }}>
                   <CartesianGrid stroke="#E5E7EB" strokeDasharray="3 3" />
@@ -955,7 +967,9 @@ function DashboardPage({
               </ResponsiveContainer>
             </ChartPanel>
 
-            <LatestTelemetry assets={assets} latestTimestamp={telemetryTimestamp} />
+            <div className="lg:col-span-2 2xl:col-span-1">
+              <LatestTelemetry assets={assets} latestTimestamp={telemetryTimestamp} />
+            </div>
           </section>
         </div>
 
@@ -1215,8 +1229,16 @@ function RecommendationsPage({
       </div>
 
       <div className="mt-4 grid gap-4 xl:grid-cols-3">
-        <EvidenceChart title="Evidence: Vibration Spike" metric="Motor A - Vibration (mm/s RMS)" data={vibrationEvidence} accent="#2563EB" highlight="+78%" />
-        <EvidenceChart title="Evidence: Temperature Spike" metric="Motor A - Temperature (C)" data={temperatureEvidence} accent="#EF4444" highlight="+15C" />
+        {anomalyActive ? (
+          <>
+            <EvidenceChart title="Evidence: Vibration Spike" metric="Motor A - Vibration (mm/s RMS)" data={vibrationEvidence} accent="#2563EB" highlight="+78%" unit="mm/s" />
+            <EvidenceChart title="Evidence: Temperature Spike" metric="Motor A - Temperature (°C)" data={temperatureEvidence} accent="#EF4444" highlight="+15 °C" unit="°C" />
+          </>
+        ) : (
+          <section className="panel flex items-center justify-center p-6 text-center text-sm text-slate-500 xl:col-span-2">
+            No anomaly right now. Sensor evidence appears here when one is detected. Use Simulate Anomaly to see the demo case.
+          </section>
+        )}
         <SopPanel sop={analyze?.retrieved_sop} />
       </div>
 
@@ -1302,13 +1324,14 @@ function WorkOrdersPage({
               <p className="mt-1 text-sm text-slate-600">{workOrder.id}</p>
             </div>
             <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={onApprove} disabled={actionBusy} className="secondary-button disabled:cursor-not-allowed disabled:opacity-60">
+              {/* human-in-the-loop: the backend refuses dispatch before approval (409), so the UI follows the same order */}
+              <button type="button" onClick={onApprove} disabled={actionBusy || workOrder.status === "Approved" || workOrder.status === "Dispatched"} className="secondary-button disabled:cursor-not-allowed disabled:opacity-60">
                 <Check className="h-4 w-4" />
-                Approve
+                {workOrder.status === "Approved" || workOrder.status === "Dispatched" ? "Approved" : "Approve"}
               </button>
-              <button type="button" onClick={onSendToMaintenance} disabled={actionBusy} className="primary-button disabled:cursor-not-allowed disabled:opacity-60">
+              <button type="button" onClick={onSendToMaintenance} disabled={actionBusy || workOrder.status !== "Approved"} title={workOrder.status === "Approved" ? undefined : "Approve the work order first"} className="primary-button disabled:cursor-not-allowed disabled:opacity-60">
                 <Send className="h-4 w-4" />
-                Dispatch
+                {workOrder.status === "Dispatched" ? "Dispatched" : "Dispatch"}
               </button>
             </div>
           </div>
@@ -1391,6 +1414,9 @@ function ReportsPage({ reports }: { reports: ReportsApiResponse | null }) {
         title="Executive Reports"
         subtitle="Business value, architecture, and rollout roadmap - reports are sourced from GET /api/reports"
       />
+      <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+        Estimates, not measured results: figures below are modelled from industry benchmarks and the assumptions in the table, for a single pilot line.
+      </p>
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {metrics.map((metric) => (
@@ -1405,9 +1431,9 @@ function ReportsPage({ reports }: { reports: ReportsApiResponse | null }) {
               <BarChart3 className="h-5 w-5 text-blue-700" />
               Cost Avoidance Report
             </h3>
-            <p className="mt-2 text-sm text-slate-600">ROI and payback model for the pilot line.</p>
+            <p className="mt-2 text-sm text-slate-600">ROI and payback model for the pilot line (estimate).</p>
           </div>
-          <StatusPill label={reports ? "Backend Synced" : "Fallback"} tone="blue" />
+          <StatusPill label={reports ? "Estimate · from backend" : "Estimate · fallback"} tone="blue" />
         </div>
         <div className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
           <CostCard label="Annual Cost Avoidance" value={roiSummary ? formatUsd(roiSummary.annual_cost_avoidance) : "$1.84M"} detail="Avoided downtime + reduced energy waste" tone="green" />
@@ -1531,7 +1557,7 @@ function KpiCard({
       </div>
       <p className="mt-4 text-sm font-medium text-slate-700">{title}</p>
       <div className="mt-1 flex items-end gap-1">
-        <span className={`text-4xl font-semibold ${tone === "red" ? "text-red-600" : tone === "green" ? "text-emerald-700" : "text-slate-950"}`}>{value}</span>
+        <span className={`text-3xl sm:text-4xl font-semibold ${tone === "red" ? "text-red-600" : tone === "green" ? "text-emerald-700" : "text-slate-950"}`}>{value}</span>
         {suffix ? <span className="pb-1 text-lg text-slate-500">{suffix}</span> : null}
       </div>
       <p className={`mt-2 text-sm ${tone === "red" ? "text-red-600" : "text-emerald-700"}`}>{detail}</p>
@@ -1558,9 +1584,9 @@ function AssetHealthCard({ asset }: { asset: Asset }) {
       </div>
       <GaugeMeter value={asset.healthScore} status={asset.status} />
       <div className="mt-4 grid grid-cols-3 divide-x divide-slate-200 border-t border-slate-200 pt-4">
-        <AssetMetric icon={Activity} label="Vibration" value={`${asset.vibration} mm/s`} />
-        <AssetMetric icon={Thermometer} label="Temperature" value={`${asset.temperature} C`} />
-        <AssetMetric icon={Gauge} label="Load" value={`${asset.load}%`} />
+        <AssetMetric icon={Activity} label="Vibration" value={asset.vibration} unit="mm/s" level={metricLevel(asset.vibration, 3.0, 3.5)} />
+        <AssetMetric icon={Thermometer} label="Temp" value={asset.temperature} unit="°C" level={metricLevel(asset.temperature, 78, 82)} />
+        <AssetMetric icon={Gauge} label="Load" value={asset.load} unit="%" level={metricLevel(asset.load, 85, 90)} />
       </div>
     </section>
   );
@@ -1598,15 +1624,26 @@ function GaugeMeter({ value, status }: { value: number; status: AssetStatus }) {
   );
 }
 
-function AssetMetric({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value: string }) {
+type MetricLevel = "Good" | "Elevated" | "High";
+
+// Same warning / critical thresholds as backend/services/anomaly_service.py
+function metricLevel(value: number, warnAt: number, criticalAt: number): MetricLevel {
+  if (value >= criticalAt) return "High";
+  if (value >= warnAt) return "Elevated";
+  return "Good";
+}
+
+function AssetMetric({ icon: Icon, label, value, unit, level }: { icon: LucideIcon; label: string; value: number; unit: string; level: MetricLevel }) {
+  const levelClass = level === "High" ? "text-red-600" : level === "Elevated" ? "text-amber-600" : "text-emerald-700";
   return (
-    <div className="px-3 first:pl-0 last:pr-0">
-      <p className="flex items-center gap-1.5 text-xs text-blue-600">
-        <Icon className="h-3.5 w-3.5" />
+    <div className="min-w-0 px-2 first:pl-0 last:pr-0">
+      <p className="flex items-center gap-1 text-[11px] text-blue-600">
+        <Icon className="hidden h-3.5 w-3.5 shrink-0 2xl:block" />
         {label}
       </p>
-      <p className="mt-2 text-lg font-medium text-slate-950">{value}</p>
-      <p className="mt-1 text-xs text-emerald-700">Good</p>
+      <p className="mt-2 text-lg font-medium leading-none text-slate-950">{Math.round(value * 10) / 10}</p>
+      <p className="mt-0.5 text-[11px] text-slate-500">{unit}</p>
+      <p className={`mt-1 text-xs font-medium ${levelClass}`}>{level}</p>
     </div>
   );
 }
@@ -1727,6 +1764,9 @@ function AzureServicesPanel({ services = azureServices }: { services?: AzureServ
   return (
     <section className="panel p-5">
       <h3 className="section-title">Azure Services</h3>
+      {services.some((service) => service.status === "Simulated") && (
+        <p className="mt-1 text-xs text-slate-500">Demo mode: these services are simulated by the backend, not connected to Azure.</p>
+      )}
       <div className="mt-4 divide-y divide-slate-200">
         {services.map((service) => (
           <div key={service.id} className="flex items-center justify-between gap-3 py-4 first:pt-0 last:pb-0">
@@ -1737,8 +1777,8 @@ function AzureServicesPanel({ services = azureServices }: { services?: AzureServ
                 <p className="text-xs text-slate-500">{service.detail}</p>
               </div>
             </div>
-            <span className={`flex items-center gap-2 text-sm ${service.status === "Connected" ? "text-emerald-700" : service.status === "Warning" ? "text-amber-700" : "text-blue-700"}`}>
-              <CheckCircle2 className="h-4 w-4" />
+            <span className={`flex items-center gap-2 text-sm ${service.status === "Connected" ? "text-emerald-700" : service.status === "Warning" ? "text-amber-700" : service.status === "Offline" ? "text-red-700" : "text-slate-500"}`}>
+              {service.status === "Simulated" ? <FlaskConical className="h-4 w-4" /> : <CheckCircle2 className="h-4 w-4" />}
               {service.status}
             </span>
           </div>
@@ -1760,9 +1800,9 @@ function ServiceIcon({ id }: { id: string }) {
 function ChartPanel({ title, subtitle, children }: { title: string; subtitle: string; children: ReactNode }) {
   return (
     <section className="panel p-4">
-      <div className="mb-3 flex items-center justify-between">
-        <h3 className="font-semibold text-slate-950">{title}</h3>
-        <span className="rounded-lg border border-slate-200 bg-white px-3 py-1 text-xs text-slate-600">{subtitle}</span>
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <h3 className="min-w-0 font-semibold leading-tight text-slate-950">{title}</h3>
+        <span className="shrink-0 rounded-lg border border-slate-200 bg-white px-3 py-1 text-xs text-slate-600">{subtitle}</span>
       </div>
       {children}
     </section>
@@ -1773,7 +1813,7 @@ function LatestTelemetry({ assets, latestTimestamp }: { assets: Asset[]; latestT
   const timeLabel = latestTimestamp ?? "—";
   const rows = assets.flatMap((asset) => [
     { time: timeLabel, machine: asset.name, metric: "Vibration", value: `${asset.vibration} mm/s`, status: asset.status },
-    { time: timeLabel, machine: asset.name, metric: "Temperature", value: `${asset.temperature} C`, status: asset.status },
+    { time: timeLabel, machine: asset.name, metric: "Temperature", value: `${asset.temperature} °C`, status: asset.status },
     { time: timeLabel, machine: asset.name, metric: "Load", value: `${asset.load}%`, status: asset.status },
   ]);
   return (
@@ -1997,12 +2037,15 @@ function ExecutionLogPanel({ logs }: { logs: ExecutionLog[] }) {
 }
 
 function CascadeSummary({ anomalyActive }: { anomalyActive: boolean }) {
+  // capture the start once, so the time does not tick forward on every poll
+  const [startedAt, setStartedAt] = useState<string | null>(null);
+  useEffect(() => setStartedAt(anomalyActive ? nowLabel() : null), [anomalyActive]);
   return (
     <section className="panel mt-5 p-5">
       <h3 className="font-semibold text-slate-950">Cascade Summary</h3>
       <div className="mt-4 grid gap-4 md:grid-cols-4">
-        <InfoTile label="Cascade ID" value="CAS-2025-05-17-102430" />
-        <InfoTile label="Started At" value="May 17, 2025 10:24:30 AM" />
+        <InfoTile label="Cascade ID" value={anomalyActive ? `CAS-${todayId()}-0001` : "—"} />
+        <InfoTile label="Started At" value={startedAt ?? "—"} />
         <InfoTile label="Elapsed Time" value={anomalyActive ? "00:00:03" : "00:00:00"} />
         <InfoTile label="Status" value={anomalyActive ? "In Progress" : "Standby"} />
       </div>
@@ -2107,13 +2150,16 @@ function EvidenceChart({
   data,
   accent,
   highlight,
+  unit,
 }: {
   title: string;
   metric: string;
   data: { day: string; current: number; baseline: number }[];
   accent: string;
   highlight: string;
+  unit: string;
 }) {
+  const peak = data.reduce((best, point) => (point.current > best.current ? point : best), data[0]);
   return (
     <section className="panel p-4">
       <h3 className="font-semibold text-slate-950">{title}</h3>
@@ -2136,9 +2182,9 @@ function EvidenceChart({
           <p className="text-xs text-slate-500">vs baseline</p>
           <div className="mt-4 text-xs text-slate-600">
             <p>Peak</p>
-            <p className="font-semibold text-slate-950">3.6 mm/s</p>
-            <p className="mt-3">Time</p>
-            <p className="font-semibold text-slate-950">May 17, 10:24 AM</p>
+            <p className="font-semibold text-slate-950">{peak.current} {unit}</p>
+            <p className="mt-3">Day</p>
+            <p className="font-semibold text-slate-950">{peak.day}</p>
           </div>
         </div>
       </div>
@@ -2438,9 +2484,10 @@ function DemoFooter({
     >
       <div className="mx-auto flex max-w-[1580px] items-center gap-3">
         <Info className="h-5 w-5 text-blue-700" />
-        <span>
+        <span className="sm:hidden">{backendConnected ? "Demo mode · simulated data" : "Backend unreachable"}</span>
+        <span className="hidden sm:inline">
           {backendConnected
-            ? "Telemetry, digital twin, and analyze views poll the local TwinOps FastAPI backend (demo)."
+            ? "Connected to the TwinOps FastAPI backend. In demo mode, telemetry, agents and Azure services are simulated."
             : "Backend unreachable — charts may show offline fallback values until the API is running."}
         </span>
       </div>
@@ -2463,18 +2510,18 @@ function buildAlert(anomalyActive: boolean, telemetry: TelemetryApiResponse | nu
     metrics: anomalyActive && ma
       ? [
           { label: "Vibration", value: `${ma.vibration} mm/s`, delta: "Elevated vs baseline" },
-          { label: "Temperature", value: `${ma.temperature} C`, delta: "Elevated vs baseline" },
+          { label: "Temperature", value: `${ma.temperature} °C`, delta: "Elevated vs baseline" },
           { label: "Load", value: `${ma.load}%`, delta: "Operating load" },
         ]
       : anomalyActive
         ? [
             { label: "Vibration Spike", value: "3.6 mm/s", delta: "Above baseline" },
-            { label: "Temperature Spike", value: "76 C", delta: "Above baseline" },
+            { label: "Temperature Spike", value: "76 °C", delta: "Above baseline" },
             { label: "Predicted Issue Probability", value: "82%", delta: "High likelihood of failure" },
           ]
         : [
             { label: "Vibration", value: ma ? `${ma.vibration} mm/s` : "1.2 mm/s", delta: "Within baseline" },
-            { label: "Temperature", value: ma ? `${ma.temperature} C` : "62 C", delta: "Within baseline" },
+            { label: "Temperature", value: ma ? `${ma.temperature} °C` : "62 °C", delta: "Within baseline" },
             { label: "Predicted Issue Probability", value: "8%", delta: "Low likelihood" },
           ],
   };
@@ -2521,9 +2568,20 @@ function buildExecutionLog(anomalyActive: boolean): ExecutionLog[] {
   ];
 }
 
+function nowLabel(offsetMinutes = 0): string {
+  const d = new Date(Date.now() + offsetMinutes * 60_000);
+  return d.toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
+}
+
+// Same ID format as the backend (WO-YYYYMMDD-0001), dated today.
+function todayId(): string {
+  const d = new Date();
+  return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
+}
+
 function buildWorkOrder(status: GeneratedWorkOrder["status"]): GeneratedWorkOrder {
   return {
-    id: "WO-2025-0517-0001",
+    id: `WO-${todayId()}-0001`,
     assetId: "motor-a",
     assetName: "Motor A",
     priority: "High",
@@ -2538,8 +2596,8 @@ function buildWorkOrder(status: GeneratedWorkOrder["status"]): GeneratedWorkOrde
       "Record findings and attach photos to maintenance history.",
     ],
     history: [
-      { time: "May 17, 2025 10:24 AM", event: "AI recommendation generated from anomaly cascade." },
-      { time: "May 17, 2025 10:25 AM", event: `Work order status set to ${status}.` },
+      { time: nowLabel(-1), event: "AI recommendation generated from anomaly cascade." },
+      { time: nowLabel(), event: `Work order status set to ${status}.` },
     ],
   };
 }

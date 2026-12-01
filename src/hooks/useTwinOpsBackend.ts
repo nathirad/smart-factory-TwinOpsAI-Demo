@@ -40,7 +40,7 @@ function apiBaseUrl(): string {
     return env.replace(/\/$/, "");
   }
 
-  return "https://twinopsai-backend.salmonground-48eba3c2.southeastasia.azurecontainerapps.io";
+  return ""; // same origin: the Vite dev proxy (or a reverse proxy in production) forwards /api to the backend
 }
 
 function mapBackendStatus(status: string): AssetStatus {
@@ -249,7 +249,9 @@ export function useTwinOpsBackend(pollMs = 3000) {
 
   useEffect(() => {
     void refresh();
-    const id = window.setInterval(() => void refresh(), pollMs);
+    const id = window.setInterval(() => {
+      if (!document.hidden) void refresh();
+    }, pollMs);
     return () => window.clearInterval(id);
   }, [refresh, pollMs]);
 

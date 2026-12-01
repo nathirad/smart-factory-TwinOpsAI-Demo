@@ -1,132 +1,187 @@
+<p align="center">
+  <img alt="Microsoft × AIAT Hackathon 2026" src="https://img.shields.io/badge/Microsoft%20%C3%97%20AIAT%20Hackathon%202026-4th%20place%20%C2%B7%20Honorable%20Mention-22d3ee?style=flat-square&labelColor=0b1224" />
+  <img alt="Demo mode" src="https://img.shields.io/badge/runs%20without%20Azure-demo%20mode-a78bfa?style=flat-square&labelColor=0b1224" />
+  <img alt="Backend tests" src="https://img.shields.io/badge/backend%20tests-19%20passing-22d3ee?style=flat-square&labelColor=0b1224" />
+</p>
+
 # SmartFactory TwinOps AI
 
-SmartFactory TwinOps AI is a hackathon-ready factory operations demo that shows how a production line can move from raw telemetry and alerts to a digital twin, AI-assisted root-cause analysis, recommended actions, and maintenance execution.
+**Industrial digital transformation with AI and Microsoft Azure: turning factory data into real-time decisions.**
 
-Live demo: https://smart-factory-alpha.vercel.app
+TwinOps is an AI copilot for a factory line. It watches machine telemetry, flags abnormal behaviour early, shows which machines downstream are affected, finds the matching maintenance procedure (SOP), and drafts a work order. **A person approves every work order before it is dispatched.**
 
-## Demo Screens
+Built by a team of four students for the Microsoft × AIAT Hackathon 2026, where it placed 4th and received an Honorable Mention.
 
-![Dashboard](ui/dashboard.png)
+<p align="center">
+  <img src="ui/dashboard.png" width="100%" alt="TwinOps dashboard with line health, energy, OEE, alerts, three machine health cards, the plant digital twin and the Azure services panel" />
+</p>
 
-![Digital Twin](ui/Digital-Twin.png)
+<p align="center"><sub>Screenshots in this README are from the hackathon build.</sub></p>
 
-![Agents](ui/Agents.png)
+## Two ways to run it
 
-![Recommendations](ui/Recommendations.png)
+| | Demo mode (default) | Azure mode |
+|---|---|---|
+| Needs | Python and Node.js only | An Azure subscription and the services below |
+| Telemetry | Built-in simulator | Azure IoT Hub, Microsoft Fabric |
+| Digital twin | Mock dependency graph | Azure Digital Twins |
+| Anomaly detection | Rules in `backend/services/anomaly_service.py` | Plus an Azure ML online endpoint (`azureml/anomaly/`) |
+| SOP retrieval | Local SOP files (`backend/mock-data/SOP-Mocking/`) | Azure AI Search |
+| Recommendation text | Rule-based template | Azure OpenAI, or any OpenAI key (`OPENAI_API_KEY`) |
+| Agents | Simulated six-agent cascade | Azure AI Foundry Agent Service |
+| Work orders | In-memory queue | CMMS webhook (e.g. Logic Apps) and Cosmos DB |
 
-## What The Demo Shows
+Everything in this README works in demo mode. The UI labels every Azure service as **Simulated** while it runs that way, and the reports page marks its money figures as estimates.
 
-The app presents **Packaging Line 1** as a Microsoft/Azure-style operations console for a 2-minute pitch. It is frontend-only, uses mocked/simulated operational data, and is designed to make the end-to-end value clear without requiring real factory connectivity.
+## Architecture (Azure)
 
-Core story:
+<p align="center">
+  <img src="docs/assets/architecture.jpg" width="100%" alt="TwinOpsAI end-to-end Azure architecture: factory sensors and a telemetry simulator send data to Azure IoT Hub; Microsoft Fabric Real-Time Intelligence and Azure Digital Twins feed the TwinOps backend API on Azure Container Apps with Cosmos DB and Blob Storage; a multi-agent orchestrator in Azure AI Foundry with Azure OpenAI and Azure AI Search runs six agents (Sensor, Digital Twin, Maintenance, Energy, Safety, Business Impact); approved work orders go through Logic Apps to Teams, email or a CMMS; a React dashboard on Static Web Apps serves plant operators, maintenance supervisors and business managers." />
+</p>
 
-1. Monitor production-line health, OEE, energy usage, alerts, and latest telemetry.
-2. Visualize asset relationships in a plant digital twin.
-3. Simulate an anomaly on Motor A.
-4. Show a multi-agent cascade that detects the issue, maps asset impact, checks maintenance context, and prepares an action.
-5. Present an AI recommendation with evidence and supervisor approval.
-6. Generate and dispatch a maintenance work order.
-7. Explain business value, Azure architecture, ROI assumptions, and rollout roadmap.
+<p align="center"><sub>Architecture slide from the team's pitch deck.</sub></p>
 
-## Main Pages
+## Workflow in detail
 
-- **Dashboard**: executive KPIs, asset health cards, energy/OEE charts, latest telemetry, Azure service status, and digital twin preview.
-- **Digital Twin**: plant map, dependency impact, alert details, and status legend.
-- **Agents**: multi-agent cascade with Sensor, Twin, Maintenance, Energy, Safety, and Business Impact agents plus a live execution log.
-- **Recommendations**: AI insight, confidence score, recommended actions, evidence charts, SOP guidance, approval, and maintenance dispatch.
-- **Work Orders**: maintenance queue, work order details, checklist, status, assignee, due date, and action history.
-- **Reports**: value metrics, cost avoidance model, pain-point mapping, Azure architecture, operating model, paradigm shift, and roadmap.
+```mermaid
+sequenceDiagram
+    autonumber
+    participant S as Sensors or simulator
+    participant H as IoT Hub / Fabric
+    participant B as TwinOps API (FastAPI)
+    participant T as Digital Twins
+    participant A as Agents (Foundry)
+    participant K as SOP search
+    participant L as LLM
+    actor O as Engineer (web app)
+    participant C as CMMS / Logic Apps
 
-## Demo Controls
-
-- **Simulate Anomaly** starts the Motor A issue scenario and opens the Agents page.
-- **Reset** returns the demo to a stable monitoring state.
-- **Approve Action** changes the generated work order state to approved.
-- **Send to Maintenance / Dispatch** moves the work order to dispatched.
-- Sidebar controls support desktop collapse/hide and mobile navigation.
-- Notifications provide shortcuts into alerts and report context.
-
-## Scenario
-
-The current demo focuses on a factory line with three assets:
-
-- **Motor A**: primary issue source during the anomaly scenario.
-- **Motor B**: stable connected machine in the production line.
-- **Conveyor C**: downstream machine that can become impacted when Motor A is critical.
-
-When the anomaly is active, Motor A health drops, alert severity rises, agent execution begins, recommendations become high-confidence, and the work order flow becomes the center of the pitch.
-
-## Microsoft/Azure Architecture Story
-
-The Reports page frames the production architecture as:
-
-```text
-Factory Edge
--> IoT Hub
--> Fabric Real-Time
--> Azure Digital Twins
--> Azure ML
--> Foundry Agents
--> Tools & Work Orders
+    S->>H: vibration, temperature, load, energy
+    H->>B: telemetry (POST /api/ingest-telemetry)
+    B->>B: check thresholds, score anomaly
+    B-->>O: live stream (/api/telemetry/stream) and alert
+    B->>T: which machines depend on Motor A?
+    T-->>B: Conveyor C, line output buffer
+    B->>A: run the cascade (POST /api/agents/run)
+    A->>K: find the matching SOP
+    K-->>A: SOP-MA-101 to 103 excerpts
+    A->>L: explain the cause from the SOP only
+    L-->>A: likely cause and actions
+    A->>B: recommendation and draft work order
+    B-->>O: Recommendations page (GET /api/analyze)
+    O->>B: Approve (POST /api/work-orders/{id}/approve)
+    O->>B: Dispatch (POST /api/work-orders/{id}/dispatch)
+    B->>C: send the approved order
+    C-->>B: status update (/approval-callback)
+    B-->>O: Work Orders and Reports pages
 ```
 
-The demo also highlights Azure service roles:
+| # | Step | Endpoint | Azure service | In demo mode |
+|---|---|---|---|---|
+| 1 | Sensors send vibration, temperature, load and energy | `POST /api/ingest-telemetry` | IoT Hub, Fabric Real-Time Intelligence | The simulator generates readings; **Simulate Anomaly** (`POST /api/trigger-anomaly`) pushes Motor A out of range |
+| 2 | Telemetry streams to the dashboard | `GET /api/telemetry/stream` (server-sent events) | Fabric | Same |
+| 3 | Thresholds flag the machine: Elevated at 3.0 mm/s, 78 °C or 85% load; High at 3.5 mm/s, 82 °C or 90% | `POST /api/anomaly/detect`, `GET /api/alerts` | Azure ML online endpoint | Rules only |
+| 4 | The digital twin finds what is affected downstream | `GET /api/twins/{id}/dependencies` | Azure Digital Twins | Mock graph: Motor A → Motor B → Conveyor C → output buffer |
+| 5 | Six agents run in order: Sensor → Digital Twin → Maintenance → Energy → Safety → Business Impact | `POST /api/agents/run`, `GET /api/agents` | Azure AI Foundry Agent Service | Simulated cascade with a live execution log |
+| 6 | The Maintenance agent retrieves the matching SOP | `GET /api/analyze` | Azure AI Search | Local SOP files |
+| 7 | The model explains the likely cause and actions, using only the retrieved SOP | `GET /api/analyze` | Azure OpenAI | Rule-based text, labelled "rule-based, demo mode" |
+| 8 | A work order is drafted (`WO-YYYYMMDD-0001`), priority High, due within 24 hours | `POST /api/work-orders` | Cosmos DB | In-memory queue |
+| 9 | **An engineer approves it** | `POST /api/work-orders/{id}/approve` | | Same |
+| 10 | The approved order is dispatched; dispatch before approval is refused with HTTP 409 | `POST /api/work-orders/{id}/dispatch` | Logic Apps → Teams, email or CMMS | Marked dispatched in the in-memory queue |
+| 11 | The external system reports back | `POST /api/work-orders/{id}/approval-callback` (token protected) | Logic Apps | Not used |
+| 12 | Reports show OEE, energy, downtime and ROI estimates | `GET /api/reports/*` | Fabric, Cosmos DB | Estimates from the assumptions table |
 
-- **IoT Hub** for telemetry ingress from PLC, OPC UA, and MQTT sources.
-- **Azure Digital Twins** for asset graph and dependency context.
-- **Microsoft Fabric** for operational history and reporting.
-- **Foundry Agent Service** for agent orchestration and action generation.
+### Guardrails
 
-## Tech Stack
+- **Strict RAG:** the recommendation prompt tells the model to answer only from the retrieved SOP.
+- **Human in the loop:** work orders wait for approval, and the API refuses to dispatch an unapproved order. The UI only enables **Dispatch** after **Approve**.
+- **Honest labels:** simulated services show as *Simulated*, and report figures show as *Estimate*.
 
-- React
-- TypeScript
-- Tailwind CSS
-- Recharts
-- Lucide React
-- Vite
+## Evaluation (from the team's tests)
 
-No backend or external API is required for this MVP.
+These tests were run by the team on 18 May 2026 for the pitch. Their code and data are not in this repository.
 
-## Run Locally
+**Anomaly detection** on [UCI AI4I 2020 Predictive Maintenance](https://archive.ics.uci.edu/dataset/601/ai4i+2020+predictive+maintenance+dataset) (10,000 records, 339 failures):
+
+| Accuracy | Recall | Precision | False alarm rate | Avg latency |
+|---:|---:|---:|---:|---:|
+| 98.56% | 89.09% | **73.84%** (target 80%) | 1.11% | 4.49 ms |
+
+|  | Predicted failure | Predicted normal |
+|---|---:|---:|
+| **Actual failure** | 302 | 37 |
+| **Actual normal** | 107 | 9,554 |
+
+The model catches most failures, but about one alert in four is a false alarm. Accuracy is high mostly because 96.6% of the records are normal.
+
+**Agent recommendation**, one worked case: for Motor A at 3.45 mm/s and 78.6 °C, the agent rated the risk High (95% confidence), retrieved SOP-MA-101 and returned three actions from it (bearing lubrication, electrical connections, ventilation path). This is an example, not a benchmark.
+
+**Backend tests:** `pytest backend/tests` passes 19 of 19 in demo mode.
+
+## Pages
+
+| Page | What it shows |
+|---|---|
+| Dashboard | Line health, energy, OEE and alerts; health cards for Motor A, Motor B and Conveyor C with per-sensor status; charts; latest telemetry; Azure service status |
+| Digital Twin | Plant map, dependency impact and alert details |
+| Agents | The six-agent cascade with a live execution log |
+| Recommendations | AI insight and confidence, recommended actions, sensor evidence during an anomaly, and the retrieved SOP |
+| Work Orders | Queue, checklist, Approve → Dispatch, and action history |
+| Reports | Value metrics, cost avoidance and ROI estimates, Azure architecture, operating model and roadmap |
+
+| Agents | Recommendations |
+|---|---|
+| ![Agents page](ui/Agents.png) | ![Recommendations page](ui/Recommendations.png) |
+
+## Run it
+
+Backend (FastAPI, demo mode by default):
+
+```bash
+cd backend
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+uvicorn main:app --host 127.0.0.1 --port 8000     # API docs at http://127.0.0.1:8000/docs
+```
+
+Frontend (React + Vite) in a second terminal, from the repository root:
 
 ```bash
 npm install
-npm run dev
+npm run dev        # http://localhost:5173, /api is proxied to the backend on port 8000
 ```
 
-Then open:
-
-```text
-http://localhost:5173
-```
-
-## Build
+Tests and build:
 
 ```bash
+cd backend && pip install -r requirements-dev.txt && pytest -q tests
 npm run build
 ```
 
-## Preview Production Build
+### Azure mode
 
-```bash
-npm run preview
-```
+Copy `.env.azure.template` to `backend/.env`, set `APP_MODE=production` and `USE_AZURE=true`, and fill in the services you have: IoT Hub, Azure Digital Twins (`ADT_URL`), Cosmos DB, Key Vault, Azure OpenAI or `OPENAI_API_KEY`, Azure AI Search, and `CMMS_DISPATCH_WEBHOOK_URL` for dispatch. Services you leave unset, such as Digital Twins, AI Search or the model, fall back to their demo-mode behaviour. If the frontend is not served from the same origin as the API, set `VITE_API_BASE_URL` at build time.
 
-## Deployment
-
-The project is deployed on Vercel:
+## Project structure
 
 ```text
-https://smart-factory-alpha.vercel.app
+src/                         React app: pages, components, API client, polling hooks
+backend/main.py              FastAPI app and routes
+backend/services/            IoT Hub, Fabric KQL, Digital Twins, Cosmos DB, Key Vault, Azure ML, anomaly rules
+backend/routes/              Foundry tool routes and sensor agent
+backend/foundry/             OpenAPI definition of the tools the Foundry agents call
+backend/foundry_docs/        Grounding documents: scenario, ROI assumptions, work-order policy
+backend/mock-data/           SOP-MA-101 to 103 and the sensor simulator
+backend/tests/               API tests
+azureml/anomaly/             Azure ML managed online endpoint for anomaly scoring
+models/adt/                  Digital Twins models: factory, production line, machine
+packages/device-simulator/   Telemetry device simulator
+docs/assets/                 Architecture image
+ui/                          Screenshots
 ```
 
-For a new deployment:
+## Roadmap (from the pitch)
 
-```bash
-npx vercel deploy --prod
-```
-
-## Hackathon Notes
-
-This is a frontend-first MVP. In a production version, telemetry would come from factory systems such as PLCs, IoT gateways, OPC UA, MQTT, or Azure IoT Hub. The summarized machine context can later be sent to GPT-4o or another AI reasoning layer, while a backend API can persist telemetry, digital twin state, recommendations, and maintenance work orders.
+1. **Production pipeline:** move from public test data to an Azure ML endpoint and stream live telemetry through IoT Hub.
+2. **Per-factory calibration:** ground the agents in each customer's SOPs and machines, and reduce false positives.
+3. **Closed-loop dispatch:** let low-risk actions run automatically when confidence is high, and keep human approval for critical cases.

@@ -4,7 +4,7 @@ import os
 import random
 import asyncio
 from contextlib import asynccontextmanager
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Literal
 from urllib.error import URLError
 from urllib.request import Request as UrlRequest, urlopen
@@ -505,14 +505,11 @@ def build_oee_history():
     if app_state["is_anomaly_active"]:
         values[-1] = 76
 
+    today = datetime.now()
+    # label the last 7 days relative to today instead of fixed demo dates
     return [
-        {"day": "May 11", "value": values[0]},
-        {"day": "May 12", "value": values[1]},
-        {"day": "May 13", "value": values[2]},
-        {"day": "May 14", "value": values[3]},
-        {"day": "May 15", "value": values[4]},
-        {"day": "May 16", "value": values[5]},
-        {"day": "May 17", "value": values[6]},
+        {"day": (today - timedelta(days=6 - i)).strftime("%b %d"), "value": value}
+        for i, value in enumerate(values)
     ]
 
 
@@ -1121,7 +1118,7 @@ async def get_ai_recommendations():
             print(f"Azure Search failed: {exc}. Falling back to local files.")
 
     fallback_response = {
-        "insight": "Anomaly detected at Motor A (System Fallback)",
+        "insight": "Anomaly detected at Motor A (rule-based, demo mode)",
         "confidence_score": "88%",
         "risk_level": "High",
         "retrieved_sop": {

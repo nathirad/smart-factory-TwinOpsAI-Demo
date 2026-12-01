@@ -150,7 +150,7 @@ export interface GeneratedWorkOrder {
 export interface AzureService {
   id: string;
   name: string;
-  status: "Connected" | "Warning" | "Offline";
+  status: "Connected" | "Warning" | "Offline" | "Simulated";
   detail: string;
 }
 
