@@ -2,6 +2,7 @@
   <img alt="Microsoft × AIAT Hackathon 2026" src="https://img.shields.io/badge/Microsoft%20%C3%97%20AIAT%20Hackathon%202026-4th%20place%20%C2%B7%20Honorable%20Mention-22d3ee?style=flat-square&labelColor=0b1224" />
   <img alt="Demo mode" src="https://img.shields.io/badge/runs%20without%20Azure-demo%20mode-a78bfa?style=flat-square&labelColor=0b1224" />
   <img alt="Backend tests" src="https://img.shields.io/badge/backend%20tests-19%20passing-22d3ee?style=flat-square&labelColor=0b1224" />
+  <a href="https://smart-factory-twinops.vercel.app"><img alt="Live demo" src="https://img.shields.io/badge/live%20demo-Vercel%20%2B%20Render-a78bfa?style=flat-square&labelColor=0b1224" /></a>
 </p>
 
 # SmartFactory TwinOps AI
@@ -11,6 +12,8 @@
 TwinOps is an AI copilot for a factory line. It watches machine telemetry, flags abnormal behaviour early, shows which machines downstream are affected, finds the matching maintenance procedure (SOP), and drafts a work order. **A person approves every work order before it is dispatched.**
 
 Built by a team of four students for the Microsoft × AIAT Hackathon 2026, where it placed 4th and received an Honorable Mention.
+
+**Live demo:** [smart-factory-twinops.vercel.app](https://smart-factory-twinops.vercel.app) (frontend on Vercel, API in demo mode on Render's free tier, so the first load after a quiet period can take about a minute).
 
 <p align="center">
   <img src="docs/assets/screens/dashboard.png" width="100%" alt="TwinOps dashboard during the Motor A demo anomaly: line health 83 needs attention, energy up 24%, OEE down 11 points, two alerts; Motor A critical with high vibration, Motor B normal, Conveyor C warning; Azure services marked simulated" />
@@ -167,7 +170,7 @@ Copy `.env.azure.template` to `backend/.env`, set `APP_MODE=production` and `USE
 ### Deploy (demo mode)
 
 - **Backend on Render:** `render.yaml` defines a free web service in Singapore that runs the API in demo mode. In the Render dashboard choose **New → Blueprint**, pick this repository and branch, and Render builds and starts it. Free services sleep when idle, so the first request after a pause can take about a minute.
-- **Frontend on Vercel:** set `VITE_API_BASE_URL` to the Render service URL (for example `https://twinops-backend.onrender.com`) and build with `npm run build`.
+- **Frontend on Vercel:** `.env.production` points the build at `https://twinops-backend.onrender.com`; `.vercelignore` uploads only the frontend. Deploy with `vercel deploy --prod`, or override `VITE_API_BASE_URL` in the Vercel project settings.
 
 ## Project structure
 
