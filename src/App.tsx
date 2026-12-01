@@ -188,9 +188,9 @@ const lineLayoutZones = [
 ];
 
 const lineLayoutMachines = [
-  { assetId: "motor-a", x: 198, y: 122, w: 136, h: 168 },
-  { assetId: "motor-b", x: 404, y: 122, w: 136, h: 168 },
-  { assetId: "conveyor-c", x: 590, y: 146, w: 188, h: 120 },
+  { assetId: "motor-a", x: 196, y: 122, w: 152, h: 168 },
+  { assetId: "motor-b", x: 396, y: 122, w: 152, h: 168 },
+  { assetId: "conveyor-c", x: 596, y: 146, w: 184, h: 120 },
 ];
 
 const energyData = [
@@ -400,7 +400,11 @@ export default function App() {
   // Agents API integration: prefer backend cascade data and keep local mock builders as a fallback.
   const agents = useMemo(() => (agentsApi ? agentsApi.agents.map(apiAgentToAgentStep) : buildAgents(anomalyActive)), [agentsApi, anomalyActive]);
   const activeAlert = useMemo(() => buildAlert(anomalyActive, telemetry, alerts?.alerts), [alerts, anomalyActive, telemetry]);
-  const executionLog = useMemo(() => buildExecutionLog(anomalyActive), [anomalyActive]);
+  // use the backend's log (same source as the agent cards); the static one is only an offline fallback
+  const executionLog = useMemo(
+    () => (agentsApi?.execution_log?.length ? agentsApi.execution_log.map(({ id, agent, time, message, status }) => ({ id, agent, time, message, status })) : buildExecutionLog(anomalyActive)),
+    [agentsApi, anomalyActive],
+  );
   const fallbackWorkOrder = useMemo(() => buildWorkOrder(anomalyActive ? "Awaiting approval" : "Draft"), [anomalyActive]);
   const currentApiWorkOrder = useMemo(
     () => workOrders.find((order) => order.id === currentWorkOrderId) ?? null,
@@ -853,16 +857,22 @@ function DashboardPage({
   const dashboardEnergyData = dashboard?.energy?.history?.length ? dashboard.energy.history : energyData;
   const dashboardOeeData = dashboard?.oee?.history?.length ? dashboard.oee.history : oeeData;
   const serviceItems = dashboard?.azure_services?.length ? mapApiAzureServices(dashboard.azure_services) : azureServices;
+  // label the line health by its own score, so "85" never reads "Critical"
+  const healthScore = Number(healthValue);
+  const healthTone = healthScore >= 90 ? "good" : healthScore >= 75 ? "warn" : "bad";
+  const healthLabel = healthTone === "good" ? "Stable" : healthTone === "warn" ? "Needs attention" : "Critical";
+  const energyTrend = kpiMap.get("energy")?.trend ?? "Backend summary";
+  const oeeTrend = kpiMap.get("oee")?.trend ?? "Backend summary";
 
   return (
     <div>
       <div className="grid items-start gap-4 xl:grid-cols-[1fr_368px]">
         <div className="space-y-4">
           <section className="grid self-start grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-            <KpiCard title="Overall Health Score" value={healthValue} suffix="/100" detail={kpiMap.get("line-health")?.status ?? (anomalyActive ? "Needs action" : "Excellent")} tone={anomalyActive ? "red" : "green"} icon={Activity} />
-            <KpiCard title="Energy Usage" value={energyValue} suffix="kW" detail={kpiMap.get("energy")?.trend ?? "Backend summary"} tone="blue" icon={Zap} />
-            <KpiCard title="OEE" value={oeeValue} suffix="%" detail={kpiMap.get("oee")?.trend ?? "Backend summary"} tone="purple" icon={BarChart3} />
-            <KpiCard title="Active Alerts" value={`${activeAlerts}`} detail={kpiMap.get("alerts")?.status ?? (activeAlerts ? "Motor A requires review" : "All systems normal")} tone="orange" icon={Bell} />
+            <KpiCard title="Overall Health Score" value={healthValue} suffix="/100" detail={healthLabel} detailTone={healthTone} tone={healthTone === "good" ? "green" : healthTone === "warn" ? "orange" : "red"} icon={Activity} />
+            <KpiCard title="Energy Usage" value={energyValue} suffix="kW" detail={energyTrend} detailTone={trendTone(energyTrend, "up-is-bad")} tone="blue" icon={Zap} />
+            <KpiCard title="OEE" value={oeeValue} suffix="%" detail={oeeTrend} detailTone={trendTone(oeeTrend, "up-is-good")} tone="purple" icon={BarChart3} />
+            <KpiCard title="Active Alerts" value={`${activeAlerts}`} detail={kpiMap.get("alerts")?.status ?? (activeAlerts ? "Motor A requires review" : "All systems normal")} detailTone={activeAlerts ? "bad" : "good"} tone="orange" icon={Bell} />
           </section>
 
         {latestAnomaly && (
@@ -1040,18 +1050,16 @@ function DigitalTwinPage({
           tone={failureRisk === "High" ? "red" : failureRisk === "Medium" ? "orange" : "green"}
         />
         <SummaryStrip icon={Cpu} label="Affected Asset" value={affectedAsset} tone={affectedAsset !== "None" ? "red" : "blue"} />
-        <SummaryStrip icon={LineChartIcon} label="Potential Impact" value={potentialImpact.length > 56 ? `${potentialImpact.slice(0, 53)}…` : potentialImpact} tone="orange" />
+        <SummaryStrip icon={LineChartIcon} label="Potential Impact" value={potentialImpact} tone="orange" />
       </section>
 
-      <div className="grid gap-4 xl:grid-cols-[1fr_408px]">
+      <div className="grid items-start gap-4 xl:grid-cols-[1fr_408px]">
+        <div className="space-y-4">
         <section className="panel overflow-hidden">
           <PlantMap assets={assets} large />
           <StatusLegend />
         </section>
-
-        <div className="space-y-4">
-          <AlertDetails alert={alert} anomalyActive={anomalyActive} />
-          <section className="panel p-5">
+        <section className="panel p-5">
             <h3 className="section-title">Dependency Impact</h3>
             <div className="mt-4 flex flex-wrap items-center gap-3">
               <DependencyNode label="Motor A" detail={anomalyActive ? "Critical" : "Normal"} status={anomalyActive ? "critical" : "normal"} />
@@ -1068,6 +1076,10 @@ function DigitalTwinPage({
             </div>
             <p className="mt-4 text-sm leading-6 text-slate-600">{potentialImpact}</p>
           </section>
+        </div>
+
+        <div className="space-y-4">
+          <AlertDetails alert={alert} anomalyActive={anomalyActive} />
         </div>
       </div>
 
@@ -1101,7 +1113,7 @@ function AgentsPage({
 
       <div className="grid gap-5 xl:grid-cols-[1fr_340px]">
         <section>
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-6">
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {agents.map((agent, index) => (
               <AgentCard key={agent.id} agent={agent} isActive={agent.status === "in-progress"} showConnector={index < agents.length - 1} />
             ))}
@@ -1190,7 +1202,10 @@ function RecommendationsPage({
                   <Sparkles className="h-4 w-4" />
                   AI Insight
                 </p>
-                <h3 className="mt-2 text-3xl font-semibold text-slate-950">{insightTitle}</h3>
+                <h3 className="mt-2 text-2xl font-semibold leading-tight text-slate-950 sm:text-3xl">{insightTitle.replace(/\s*\(([^)]*)\)\s*$/, "")}</h3>
+                {/\(([^)]*)\)\s*$/.test(insightTitle) && (
+                  <span className="mt-2 inline-block rounded-md bg-slate-100 px-2 py-0.5 text-xs text-slate-600">{insightTitle.match(/\(([^)]*)\)\s*$/)?.[1]}</span>
+                )}
                 <p className="mt-2 text-sm text-slate-600">Motor A — last telemetry sample {telemetryTimestamp ?? "—"}</p>
               </div>
               <div>
@@ -1524,6 +1539,14 @@ function ReportsPage({ reports }: { reports: ReportsApiResponse | null }) {
   );
 }
 
+// "+24%" energy is bad, "+2 pts" OEE is good
+function trendTone(trend: string, direction: "up-is-good" | "up-is-bad"): "good" | "bad" | "neutral" {
+  const sign = trend.trim().match(/^[+-]/)?.[0];
+  if (!sign) return "neutral";
+  const up = sign === "+";
+  return up === (direction === "up-is-good") ? "good" : "bad";
+}
+
 function KpiCard({
   title,
   value,
@@ -1531,6 +1554,7 @@ function KpiCard({
   detail,
   tone,
   icon: Icon,
+  detailTone = "neutral",
 }: {
   title: string;
   value: string;
@@ -1538,6 +1562,7 @@ function KpiCard({
   detail: string;
   tone: "green" | "blue" | "purple" | "orange" | "red";
   icon: LucideIcon;
+  detailTone?: "good" | "warn" | "bad" | "neutral";
 }) {
   const toneClass = {
     green: "bg-emerald-50 text-emerald-700",
@@ -1560,7 +1585,7 @@ function KpiCard({
         <span className={`text-3xl sm:text-4xl font-semibold ${tone === "red" ? "text-red-600" : tone === "green" ? "text-emerald-700" : "text-slate-950"}`}>{value}</span>
         {suffix ? <span className="pb-1 text-lg text-slate-500">{suffix}</span> : null}
       </div>
-      <p className={`mt-2 text-sm ${tone === "red" ? "text-red-600" : "text-emerald-700"}`}>{detail}</p>
+      <p className={`mt-2 text-sm ${{ good: "text-emerald-700", warn: "text-amber-600", bad: "text-red-600", neutral: "text-slate-500" }[detailTone]}`}>{detail}</p>
     </section>
   );
 }
@@ -1569,15 +1594,15 @@ function AssetHealthCard({ asset }: { asset: Asset }) {
   const styles = statusStyles[asset.status];
   return (
     <section className="panel p-4">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-3">
           <MachineIcon status={asset.status} />
-          <div>
-            <h3 className="font-semibold text-slate-950">{asset.name}</h3>
+          <div className="min-w-0">
+            <h3 className="whitespace-nowrap font-semibold text-slate-950">{asset.name}</h3>
             <p className="text-xs text-slate-500">{asset.role}</p>
           </div>
         </div>
-        <span className={`flex items-center gap-2 text-sm font-medium ${styles.text}`}>
+        <span className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap pt-1 text-xs font-medium ${styles.text}`}>
           <span className={`h-2 w-2 rounded-full ${styles.dot}`} />
           {styles.label}
         </span>
@@ -1668,21 +1693,42 @@ function DigitalTwinPreview({
           <span className={lineStatusDanger ? "font-semibold text-red-700" : "font-semibold text-emerald-700"}>{lineStatusLabel}</span>
         </p>
       </div>
-      <button type="button" onClick={onOpen} className="mt-3 w-full text-left">
-        <PlantMap assets={assets} compact />
+      <button type="button" onClick={onOpen} className="mt-3 flex w-full flex-col gap-1 rounded-lg border border-slate-200 bg-slate-50 p-3 text-left hover:border-blue-200">
+        {assets.map((asset, index) => (
+          <div key={asset.id} className="flex flex-col items-center gap-1">
+            <span className={`flex w-full items-center justify-between rounded-md border px-3 py-2 text-sm ${statusStyles[asset.status].bg} ${statusStyles[asset.status].border}`}>
+              <span className="font-medium text-slate-900">{asset.name}</span>
+              <span className={`flex items-center gap-1.5 text-xs font-medium ${statusStyles[asset.status].text}`}>
+                <span className={`h-2 w-2 rounded-full ${statusStyles[asset.status].dot}`} />
+                {statusStyles[asset.status].label}
+              </span>
+            </span>
+            {index < assets.length - 1 && <span className="text-xs leading-none text-slate-400">↓</span>}
+          </div>
+        ))}
+        <span className="text-xs text-blue-700">Open the digital twin →</span>
       </button>
       <StatusLegend compact />
     </section>
   );
 }
 
-function PlantMap({ assets, compact, large }: { assets: Asset[]; compact?: boolean; large?: boolean }) {
-  const heightClass = large ? "h-[560px]" : compact ? "h-[280px]" : "h-[360px]";
+function wrapWords(text: string, max: number): string[] {
+  const lines: string[] = [];
+  for (const word of text.split(" ")) {
+    const last = lines[lines.length - 1];
+    if (last && (last + " " + word).length <= max) lines[lines.length - 1] = last + " " + word;
+    else lines.push(word);
+  }
+  return lines;
+}
+
+function PlantMap({ assets, large }: { assets: Asset[]; large?: boolean }) {
   const byId = useMemo(() => Object.fromEntries(assets.map((a) => [a.id, a])), [assets]);
 
   return (
-    <div className={`relative overflow-hidden rounded-lg border border-slate-200 bg-slate-50 shadow-inner ${heightClass}`}>
-      <svg viewBox="0 0 960 420" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Line 1 schematic top view" className="h-full w-full block">
+    <div className="relative w-full overflow-hidden rounded-lg border border-slate-200 bg-slate-50 shadow-inner">
+      <svg viewBox="24 16 912 300" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Line 1 schematic top view" className="h-full w-full block">
         <defs>
           <pattern id="plantFloorGrid" width="28" height="28" patternUnits="userSpaceOnUse">
             <path d="M 28 0 L 0 0 0 28" fill="none" stroke="#e2e8f0" strokeWidth="1" />
@@ -1714,10 +1760,10 @@ function PlantMap({ assets, compact, large }: { assets: Asset[]; compact?: boole
           </g>
         ))}
 
-        <line x1="148" y1="206" x2="198" y2="206" stroke="#cbd5e1" strokeWidth="5" markerEnd="url(#flowArrowHead)" />
-        <line x1="334" y1="206" x2="404" y2="206" stroke="#cbd5e1" strokeWidth="5" markerEnd="url(#flowArrowHead)" />
-        <line x1="540" y1="206" x2="590" y2="206" stroke="#cbd5e1" strokeWidth="5" markerEnd="url(#flowArrowHead)" />
-        <line x1="778" y1="206" x2="812" y2="206" stroke="#cbd5e1" strokeWidth="5" markerEnd="url(#flowArrowHead)" />
+        <line x1="148" y1="206" x2="190" y2="206" stroke="#cbd5e1" strokeWidth="5" markerEnd="url(#flowArrowHead)" />
+        <line x1="348" y1="206" x2="390" y2="206" stroke="#cbd5e1" strokeWidth="5" markerEnd="url(#flowArrowHead)" />
+        <line x1="548" y1="206" x2="590" y2="206" stroke="#cbd5e1" strokeWidth="5" markerEnd="url(#flowArrowHead)" />
+        <line x1="780" y1="206" x2="806" y2="206" stroke="#cbd5e1" strokeWidth="5" markerEnd="url(#flowArrowHead)" />
 
         {lineLayoutMachines.map(({ assetId, x, y, w, h }) => {
           const asset = byId[assetId];
@@ -1733,10 +1779,14 @@ function PlantMap({ assets, compact, large }: { assets: Asset[]; compact?: boole
               <text x={x + 38} y={y + 35} fill="#0f172a" fontSize="17" fontWeight="700">
                 {asset.name}
               </text>
-              <text x={x + 22} y={y + 64} fill="#64748b" fontSize="13">
-                {asset.role}
+              <text x={x + 22} y={y + 62} fill="#64748b" fontSize="13">
+                {wrapWords(asset.role, w > 160 ? 22 : 16).map((line, i) => (
+                  <tspan key={line} x={x + 22} dy={i === 0 ? 0 : 17}>
+                    {line}
+                  </tspan>
+                ))}
               </text>
-              <text x={x + 22} y={y + 88} fill={s.statusText} fontSize="13" fontWeight="600">
+              <text x={x + 22} y={y + (wrapWords(asset.role, w > 160 ? 22 : 16).length > 1 ? 106 : 88)} fill={s.statusText} fontSize="13" fontWeight="600">
                 {statusStyles[asset.status].label}
               </text>
             </g>
@@ -1867,7 +1917,7 @@ function SummaryStrip({ icon: Icon, label, value, tone }: { icon: LucideIcon; la
       </div>
       <div>
         <p className="text-sm text-slate-600">{label}</p>
-        <p className="mt-2 text-xl font-semibold text-slate-950">{value}</p>
+        <p className="mt-2 text-lg font-semibold leading-snug text-slate-950">{value}</p>
       </div>
     </div>
   );
@@ -2560,7 +2610,7 @@ function buildExecutionLog(anomalyActive: boolean): ExecutionLog[] {
   }
   return [
     { id: "sensor", agent: "Sensor Agent", time: "10:24:30.123", message: "Spike detected in vibration and temperature on Motor A.", status: "completed" },
-    { id: "twin", agent: "Twin Agent", time: "10:24:31.342", message: "Mapped affected asset: Motor A and dependencies: Conveyor C, Gearbox G1.", status: "completed" },
+    { id: "twin", agent: "Twin Agent", time: "10:24:31.342", message: "Mapped affected asset: Motor A and dependencies: Conveyor C, Line 1 output buffer.", status: "completed" },
     { id: "maintenance", agent: "Maintenance Agent", time: "10:24:33.128", message: "Analyzing maintenance history, SOPs, and manuals for likely root cause...", status: "in-progress" },
     { id: "waiting-maintenance", agent: "Waiting for Maintenance Agent", time: "10:24:33.129", message: "Waiting for Maintenance Agent to complete...", status: "pending" },
     { id: "energy", agent: "Waiting for Energy Agent", time: "10:24:33.129", message: "Waiting for Energy Agent to complete...", status: "pending" },

@@ -540,7 +540,7 @@ def build_alert_queue(telemetry: dict):
                 "recommendedAction": "Inspect Motor A bearing and reduce load by 15%.",
                 "metrics": [
                     {"label": "Vibration", "value": f"{motor_a['vibration']} mm/s", "delta": "Elevated vs baseline"},
-                    {"label": "Temperature", "value": f"{motor_a['temperature']} C", "delta": "Elevated vs baseline"},
+                    {"label": "Temperature", "value": f"{motor_a['temperature']} °C", "delta": "Elevated vs baseline"},
                     {"label": "Load", "value": f"{motor_a['load']}%", "delta": "Operating load"},
                 ],
             },
@@ -555,7 +555,7 @@ def build_alert_queue(telemetry: dict):
                 "status": "Active",
                 "recommendedAction": "Monitor downstream throughput and prepare maintenance window.",
                 "metrics": [
-                    {"label": "Dependency", "value": "Motor A -> Conveyor C", "delta": "At risk"},
+                    {"label": "Dependency", "value": "Motor A → Conveyor C", "delta": "At risk"},
                     {"label": "Line throughput", "value": "-18% to -25%", "delta": "Estimated impact"},
                 ],
             },
