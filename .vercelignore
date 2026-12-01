@@ -1,0 +1,9 @@
+# Vercel only builds the React frontend; the API runs on Render
+backend/
+azureml/
+models/
+packages/
+scripts/
+ui/
+docs/
+render.yaml
