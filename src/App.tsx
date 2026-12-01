@@ -134,6 +134,7 @@ function formatAnomalyFactors(factors?: AnomalyFactor[] | null): string {
 }
 
 type PageId = "dashboard" | "digital-twin" | "agents" | "recommendations" | "work-orders" | "reports";
+const PAGE_IDS: PageId[] = ["dashboard", "digital-twin", "agents", "recommendations", "work-orders", "reports"];
 
 const navItems: { id: PageId; label: string; icon: LucideIcon }[] = [
   { id: "dashboard", label: "Dashboard", icon: Home },
@@ -386,7 +387,14 @@ export default function App() {
     latestAnomaly,
   } = useTwinOpsBackend(5000);
 
-  const [activePage, setActivePage] = useState<PageId>("dashboard");
+  // each page has its own link (#agents, #reports ...) for demos and screenshots
+  const [activePage, setActivePage] = useState<PageId>(() => {
+    const fromHash = window.location.hash.slice(1) as PageId;
+    return PAGE_IDS.includes(fromHash) ? fromHash : "dashboard";
+  });
+  useEffect(() => {
+    window.history.replaceState(null, "", `#${activePage}`);
+  }, [activePage]);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [sidebarHidden, setSidebarHidden] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);

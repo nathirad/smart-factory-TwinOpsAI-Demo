@@ -13,10 +13,10 @@ TwinOps is an AI copilot for a factory line. It watches machine telemetry, flags
 Built by a team of four students for the Microsoft × AIAT Hackathon 2026, where it placed 4th and received an Honorable Mention.
 
 <p align="center">
-  <img src="ui/dashboard.png" width="100%" alt="TwinOps dashboard with line health, energy, OEE, alerts, three machine health cards, the plant digital twin and the Azure services panel" />
+  <img src="docs/assets/screens/dashboard.png" width="100%" alt="TwinOps dashboard during the Motor A demo anomaly: line health 83 needs attention, energy up 24%, OEE down 11 points, two alerts; Motor A critical with high vibration, Motor B normal, Conveyor C warning; Azure services marked simulated" />
 </p>
 
-<p align="center"><sub>Screenshots in this README are from the hackathon build.</sub></p>
+<p align="center"><sub>Dashboard in demo mode, during the Motor A anomaly scenario.</sub></p>
 
 ## Two ways to run it
 
@@ -129,9 +129,11 @@ The model catches most failures, but about one alert in four is a false alarm. A
 | Work Orders | Queue, checklist, Approve → Dispatch, and action history |
 | Reports | Value metrics, cost avoidance and ROI estimates, Azure architecture, operating model and roadmap |
 
-| Agents | Recommendations |
+| Digital Twin | Agents |
 |---|---|
-| ![Agents page](ui/Agents.png) | ![Recommendations page](ui/Recommendations.png) |
+| ![Digital Twin page: line schematic with Motor A critical, alert details and dependency impact](docs/assets/screens/digital-twin.png) | ![Agents page: six agents completed in sequence with a live execution log](docs/assets/screens/agents.png) |
+| **Recommendations** | **Work Orders** |
+| ![Recommendations page: anomaly at Motor A with 88% confidence, recommended actions and a draft work order](docs/assets/screens/recommendations.png) | ![Work Orders page: queue, checklist, Approve then Dispatch, action history](docs/assets/screens/work-orders.png) |
 
 ## Run it
 
@@ -181,8 +183,8 @@ backend/tests/               API tests
 azureml/anomaly/             Azure ML managed online endpoint for anomaly scoring
 models/adt/                  Digital Twins models: factory, production line, machine
 packages/device-simulator/   Telemetry device simulator
-docs/assets/                 Architecture image
-ui/                          Screenshots
+docs/assets/                 Architecture image and page screenshots
+ui/                          Screenshots from the hackathon build
 ```
 
 ## Roadmap (from the pitch)
