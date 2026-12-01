@@ -162,6 +162,11 @@ npm run build
 
 Copy `.env.azure.template` to `backend/.env`, set `APP_MODE=production` and `USE_AZURE=true`, and fill in the services you have: IoT Hub, Azure Digital Twins (`ADT_URL`), Cosmos DB, Key Vault, Azure OpenAI or `OPENAI_API_KEY`, Azure AI Search, and `CMMS_DISPATCH_WEBHOOK_URL` for dispatch. Services you leave unset, such as Digital Twins, AI Search or the model, fall back to their demo-mode behaviour. If the frontend is not served from the same origin as the API, set `VITE_API_BASE_URL` at build time.
 
+### Deploy (demo mode)
+
+- **Backend on Render:** `render.yaml` defines a free web service in Singapore that runs the API in demo mode. In the Render dashboard choose **New → Blueprint**, pick this repository and branch, and Render builds and starts it. Free services sleep when idle, so the first request after a pause can take about a minute.
+- **Frontend on Vercel:** set `VITE_API_BASE_URL` to the Render service URL (for example `https://twinops-backend.onrender.com`) and build with `npm run build`.
+
 ## Project structure
 
 ```text

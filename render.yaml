@@ -1,0 +1,19 @@
+# Render Blueprint: the TwinOps API in demo mode (no Azure subscription needed).
+# Render dashboard → New → Blueprint → pick this repository and branch.
+services:
+  - type: web
+    name: twinops-backend
+    runtime: python
+    plan: free
+    region: singapore
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/integrations/status
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.5
+      - key: APP_MODE
+        value: mock
+      - key: USE_AZURE
+        value: "false"
